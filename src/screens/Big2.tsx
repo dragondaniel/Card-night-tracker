@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   getBig2Games,
+  getBig2Game,
   createBig2Game,
   deleteBig2Game,
   getBig2Players,
@@ -28,6 +30,7 @@ import {
   Scale,
   Trophy,
   Check,
+  Share2,
 } from 'lucide-react';
 
 const DENOMINATIONS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
@@ -35,10 +38,13 @@ const DENOMINATIONS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
 type View = 'list' | 'create' | 'game';
 
 export default function Big2() {
+  const navigate = useNavigate();
+  const { gameId } = useParams();
   const [view, setView] = useState<View>('list');
   const [games, setGames] = useState<Big2Game[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sharedLoaded, setSharedLoaded] = useState(false);
 
   const [activeGame, setActiveGame] = useState<Big2Game | null>(null);
   const [players, setPlayers] = useState<Big2Player[]>([]);
@@ -67,6 +73,22 @@ export default function Big2() {
     loadGames();
   }, [loadGames]);
 
+  const shareGame = async () => {
+    if (!activeGame) return;
+    const url = `${window.location.origin}/big2/${activeGame.id}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: activeGame.name, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setError('Link copied to clipboard');
+        setTimeout(() => setError(null), 3000);
+      }
+    } catch {
+      // user cancelled the share sheet
+    }
+  };
+
   const loadGameData = useCallback(async (gameId: string) => {
     try {
       const [playersData, roundsData] = await Promise.all([
@@ -80,9 +102,30 @@ export default function Big2() {
     }
   }, []);
 
+  // Open a shared game link directly (e.g. /big2/<gameId>)
+  useEffect(() => {
+    if (!gameId || sharedLoaded) return;
+    setSharedLoaded(true);
+    (async () => {
+      try {
+        const game = await getBig2Game(gameId);
+        if (game) {
+          setActiveGame(game);
+          setView('game');
+          await loadGameData(game.id);
+        } else {
+          setError('Game not found');
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to open shared game');
+      }
+    })();
+  }, [gameId, sharedLoaded, loadGameData]);
+
   const openGame = async (game: Big2Game) => {
     setActiveGame(game);
     setView('game');
+    navigate(`/big2/${game.id}`);
     await loadGameData(game.id);
   };
 
@@ -344,21 +387,28 @@ export default function Big2() {
             <button
               onClick={() => {
                 setView('list');
+                navigate('/big2');
                 loadGames();
               }}
               className="text-slate-400"
             >
               <ArrowLeft size={20} />
             </button>
+            <div className="text-center">
+              <h1 className="text-lg font-bold text-slate-100">{activeGame?.name}</h1>
+              <p className="text-sm text-slate-400">
+                {formatMoney(activeGame?.denomination ?? 0)}/card · {rounds.length}{' '}
+                {rounds.length === 1 ? 'round' : 'rounds'}
+              </p>
+            </div>
           </div>
-          <div className="text-center">
-            <h1 className="text-lg font-bold text-slate-100">{activeGame?.name}</h1>
-            <p className="text-sm text-slate-400">
-              {formatMoney(activeGame?.denomination ?? 0)}/card · {rounds.length}{' '}
-              {rounds.length === 1 ? 'round' : 'rounds'}
-            </p>
-          </div>
-          <div className="w-10" />
+          <button
+            onClick={shareGame}
+            className="p-2 text-slate-400 hover:text-slate-200 transition-colors"
+            title="Share game link"
+          >
+            <Share2 size={20} />
+          </button>
         </div>
       </div>
 

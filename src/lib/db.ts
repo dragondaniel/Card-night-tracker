@@ -87,6 +87,16 @@ export async function getBig2Games(): Promise<Big2Game[]> {
   return data || [];
 }
 
+export async function getBig2Game(id: string): Promise<Big2Game | null> {
+  const { data, error } = await supabase
+    .from('big2_games')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 export async function createBig2Game(name: string, denomination: number): Promise<Big2Game> {
   const { data, error } = await supabase
     .from('big2_games')

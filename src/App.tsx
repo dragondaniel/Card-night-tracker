@@ -9,6 +9,7 @@ export default function App() {
       <Routes>
         <Route path="/poker" element={<PokerNight />} />
         <Route path="/big2" element={<Big2 />} />
+        <Route path="/big2/:gameId" element={<Big2 />} />
         <Route path="*" element={<Navigate to="/poker" replace />} />
       </Routes>
     </MenuProvider>
